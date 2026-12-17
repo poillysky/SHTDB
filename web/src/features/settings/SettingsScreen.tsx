@@ -19,14 +19,22 @@ import type { TabRoute } from '@/shell'
 import { makeHref } from '@/shell/nav/urlNav'
 import { usePageHistory, useTabLocation, useTabUrlSync } from '@/shell/nav/useTabHistory'
 import { cn } from '@/lib/utils'
-import { AccountsSection } from './AccountsSection'
+import { AccountSection, AccountSecuritySection } from './AccountSection'
+import { AccountsManagementSection } from './AccountsSection'
 import { DataSection } from './DataSection'
 import { GeneralSettingsSection } from './GeneralSettingsSection'
 
 const SETTINGS_TAB: TabRoute = '/settings'
 const SETTINGS_ROOT_HREF = makeHref(SETTINGS_TAB)
 
-type SectionId = 'account' | 'appearance' | 'general' | 'data' | 'about'
+type SectionId =
+  | 'account'
+  | 'account-security'
+  | 'accounts'
+  | 'appearance'
+  | 'general'
+  | 'data'
+  | 'about'
 
 type Stack = { kind: 'hub' } | { kind: 'section'; id: SectionId }
 
@@ -38,6 +46,16 @@ const SECTIONS: Array<{ id: SectionId; label: string; icon: typeof Info }> = [
   { id: 'about', label: '关于', icon: Info },
 ]
 
+const SECTION_LABELS: Record<SectionId, string> = {
+  account: '账号',
+  'account-security': '修改用户名 / 密码',
+  accounts: '账号管理',
+  appearance: '外观',
+  general: '通用配置',
+  data: '数据与备份',
+  about: '关于',
+}
+
 export function SettingsScreen() {
   const [stack, setStack] = useState<Stack>({ kind: 'hub' })
   const href = stack.kind === 'hub' ? SETTINGS_ROOT_HREF : makeHref(SETTINGS_TAB, [stack.id])
@@ -45,7 +63,7 @@ export function SettingsScreen() {
   useTabUrlSync(SETTINGS_TAB, href)
   useTabLocation(SETTINGS_TAB, (route) => {
     const [head] = route.segments
-    if (head && SECTIONS.some((s) => s.id === head)) {
+    if (head && head in SECTION_LABELS) {
       setStack({ kind: 'section', id: head as SectionId })
       return
     }
@@ -59,14 +77,15 @@ export function SettingsScreen() {
   }
 
   if (stack.kind === 'section') {
-    const meta = SECTIONS.find((s) => s.id === stack.id)
     return (
       <AppPush
-        title={meta?.label ?? '设置'}
+        title={SECTION_LABELS[stack.id]}
         onBack={() => history.back()}
         scrollMode="top"
       >
-        {stack.id === 'account' && <AccountsSection />}
+        {stack.id === 'account' && <AccountSection onOpen={open} />}
+        {stack.id === 'account-security' && <AccountSecuritySection />}
+        {stack.id === 'accounts' && <AccountsManagementSection />}
         {stack.id === 'appearance' && <AppearanceSection />}
         {stack.id === 'general' && <GeneralSettingsSection />}
         {stack.id === 'data' && <DataSection />}
