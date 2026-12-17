@@ -1,11 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronRight, Trash2 } from 'lucide-react'
+import { ChevronRight, KeyRound, LogOut, ShieldCheck, Trash2 } from 'lucide-react'
 import { useOverlay } from '@/components/overlay/OverlayContext'
 import { AppCenterModal } from '@/components/ui/AppCenterModal'
 import { Toggle } from '@/components/ui/Toggle'
+import { api } from '@/lib/api/client'
 import { createUser, deleteUser, fetchUsers, updateUser } from '@/lib/api/users'
+import { useAuth } from '@/providers/AuthProvider'
 import type { AuthRole, ManagedUser } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/features/resources/format'
@@ -16,6 +18,7 @@ interface EditorState {
 }
 
 export function AccountsSection() {
+  const { username, logout } = useAuth()
   const { toast } = useOverlay()
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [roles, setRoles] = useState<AuthRole[]>([])
@@ -23,6 +26,11 @@ export function AccountsSection() {
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [removing, setRemoving] = useState<ManagedUser | null>(null)
   const [busy, setBusy] = useState(false)
+  const [editingSelf, setEditingSelf] = useState(false)
+  const [selfName, setSelfName] = useState(username)
+  const [selfPass, setSelfPass] = useState('')
+  const [selfPass2, setSelfPass2] = useState('')
+  const [selfBusy, setSelfBusy] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -68,80 +76,229 @@ export function AccountsSection() {
     }
   }
 
+  async function saveSelfCredentials(): Promise<void> {
+    if (selfBusy) return
+    if (!selfName.trim()) {
+      toast('请输入用户名', 'warn')
+      return
+    }
+    if (selfPass.length < 6 || !/[A-Za-z]/.test(selfPass) || !/\d/.test(selfPass)) {
+      toast('密码至少 6 位，且同时含字母和数字', 'warn')
+      return
+    }
+    if (selfPass !== selfPass2) {
+      toast('两次输入的密码不一致', 'warn')
+      return
+    }
+    setSelfBusy(true)
+    try {
+      await api.authUpdateCredentials(selfName.trim(), selfPass)
+      toast('凭据已更新，请重新登录', 'success')
+      await logout()
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    } finally {
+      setSelfBusy(false)
+    }
+  }
+
   const roleLabel = (name: string) => roles.find((r) => r.name === name)?.label ?? name
 
   return (
-    <div className="flex flex-col gap-4 pb-8 pt-2">
-      <button
-        type="button"
-        onClick={() => setEditor({ mode: 'create' })}
-        className="h-11 rounded-[12px] bg-[var(--brand)] text-[15px] font-semibold text-white"
-      >
-        新增账号
-      </button>
-
-      {loading && users.length === 0 ? (
-        <div className="py-8 text-center text-[13px] text-[var(--mute)]">加载中…</div>
-      ) : users.length === 0 ? (
-        <div className="py-8 text-center text-[13px] text-[var(--mute)]">暂无账号数据</div>
-      ) : (
-        <div className="ios-group">
-          {users.map((u, i) => (
-            <div
-              key={u.id}
-              className={cn(
-                'flex items-center gap-3 px-4 py-3',
-                i > 0 && 'shadow-[inset_0_0.5px_0_0_var(--hairline)]',
-              )}
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[rgba(0,122,255,0.1)] text-[15px] font-semibold text-[var(--brand)]">
-                {(u.display_name || u.username || '?').slice(0, 1).toUpperCase()}
-              </span>
-              <button
-                type="button"
-                onClick={() => setEditor({ mode: 'edit', user: u })}
-                className="min-w-0 flex-1 text-left"
-              >
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-[14px] font-medium text-[var(--ink)]">
-                    {u.display_name || u.username}
-                  </span>
-                  {!u.is_active ? (
-                    <span className="shrink-0 rounded-full bg-slate-500/15 px-1.5 py-0.5 text-[10px] text-slate-500">
-                      已停用
-                    </span>
-                  ) : null}
-                </div>
-                <p className="truncate text-[11px] text-[var(--mute)]">
-                  {u.username} · {u.roles.map(roleLabel).join(' / ') || '无角色'}
-                  {u.last_login_at ? ` · ${formatTime(u.last_login_at)}` : ''}
-                </p>
-              </button>
-              <Toggle
-                checked={u.is_active}
-                label={`启用账号 ${u.username}`}
-                onChange={(v) => void toggleActive(u, v)}
-              />
-              <button
-                type="button"
-                aria-label="编辑账号"
-                onClick={() => setEditor({ mode: 'edit', user: u })}
-                className="shrink-0 text-[var(--mute)]"
-              >
-                <ChevronRight size={16} />
-              </button>
-              <button
-                type="button"
-                aria-label="删除账号"
-                onClick={() => setRemoving(u)}
-                className="shrink-0 text-red-500"
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          ))}
+    <div className="flex flex-col gap-5 pb-8 pt-2">
+      <div className="card flex items-center gap-4 p-4">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5ac8fa] to-[var(--brand)] text-[24px] font-semibold text-white shadow-[0_8px_20px_rgba(0,122,255,0.3)]">
+          {(username || 'S').slice(0, 1).toUpperCase()}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <span className="max-w-full truncate text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+            {username || '未设置用户名'}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(0,122,255,0.1)] px-2 py-0.5 text-[11px] font-medium text-[var(--brand)]">
+            <ShieldCheck size={11} />
+            管理员
+          </span>
         </div>
-      )}
+      </div>
+
+      <div>
+        <div className="ios-group-title">账号安全</div>
+        <div className="ios-group">
+          <button
+            type="button"
+            onClick={() => setEditingSelf(true)}
+            className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left active:bg-[var(--ios-fill)]"
+          >
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-[rgba(0,122,255,0.1)] text-[var(--brand)]">
+              <KeyRound size={17} />
+            </span>
+            <span className="min-w-0 flex-1 text-[16px] text-[var(--ink)]">修改密码</span>
+            <ChevronRight size={18} className="shrink-0 text-[var(--mute)]" />
+          </button>
+        </div>
+      </div>
+
+      <div className="ios-group">
+        <button
+          type="button"
+          className="flex min-h-[52px] w-full items-center justify-center gap-1.5 px-4 text-[16px] font-medium text-[#ff3b30] active:bg-[var(--ios-fill)]"
+          onClick={() =>
+            void logout()
+              .then(() => toast('已退出', 'success'))
+              .catch((e) => toast((e as Error).message, 'error'))
+          }
+        >
+          <LogOut size={17} />
+          退出登录
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div className="ios-group-title">账号管理</div>
+        <button
+          type="button"
+          onClick={() => setEditor({ mode: 'create' })}
+          className="h-11 rounded-[12px] bg-[var(--brand)] text-[15px] font-semibold text-white"
+        >
+          新增账号
+        </button>
+
+        {loading && users.length === 0 ? (
+          <div className="py-8 text-center text-[13px] text-[var(--mute)]">加载中…</div>
+        ) : users.length === 0 ? (
+          <div className="py-8 text-center text-[13px] text-[var(--mute)]">暂无账号数据</div>
+        ) : (
+          <div className="ios-group">
+            {users.map((u, i) => (
+              <div
+                key={u.id}
+                className={cn(
+                  'flex items-center gap-3 px-4 py-3',
+                  i > 0 && 'shadow-[inset_0_0.5px_0_0_var(--hairline)]',
+                )}
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[rgba(0,122,255,0.1)] text-[15px] font-semibold text-[var(--brand)]">
+                  {(u.display_name || u.username || '?').slice(0, 1).toUpperCase()}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEditor({ mode: 'edit', user: u })}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-[14px] font-medium text-[var(--ink)]">
+                      {u.display_name || u.username}
+                    </span>
+                    {!u.is_active ? (
+                      <span className="shrink-0 rounded-full bg-slate-500/15 px-1.5 py-0.5 text-[10px] text-slate-500">
+                        已停用
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="truncate text-[11px] text-[var(--mute)]">
+                    {u.username} · {u.roles.map(roleLabel).join(' / ') || '无角色'}
+                    {u.last_login_at ? ` · ${formatTime(u.last_login_at)}` : ''}
+                  </p>
+                </button>
+                <Toggle
+                  checked={u.is_active}
+                  label={`启用账号 ${u.username}`}
+                  onChange={(v) => void toggleActive(u, v)}
+                />
+                <button
+                  type="button"
+                  aria-label="编辑账号"
+                  onClick={() => setEditor({ mode: 'edit', user: u })}
+                  className="shrink-0 text-[var(--mute)]"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="删除账号"
+                  onClick={() => setRemoving(u)}
+                  className="shrink-0 text-red-500"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <AppCenterModal
+        open={editingSelf}
+        title="修改用户名 / 密码"
+        onClose={() => {
+          if (!selfBusy) setEditingSelf(false)
+        }}
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={selfBusy}
+              onClick={() => setEditingSelf(false)}
+              className="h-11 flex-1 rounded-[10px] bg-[var(--ios-fill)] text-[16px] font-medium text-[var(--ink)] disabled:opacity-50"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={selfBusy}
+              onClick={() => void saveSelfCredentials()}
+              className="h-11 flex-1 rounded-[10px] bg-[var(--brand)] text-[16px] font-semibold text-white disabled:opacity-50"
+            >
+              {selfBusy ? '保存中…' : '保存并重新登录'}
+            </button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <div className="ios-group-title">修改用户名 / 密码</div>
+          <div className="ios-group">
+            <label className="flex min-h-[48px] items-center gap-3 px-4">
+              <span className="w-[64px] shrink-0 text-[14px] text-[var(--mute)]">用户名</span>
+              <input
+                value={selfName}
+                onChange={(e) => setSelfName(e.target.value)}
+                placeholder="当前用户名"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 !bg-transparent py-3 text-[16px] text-[var(--ink)] outline-none"
+              />
+            </label>
+            <div className="ml-4 h-px bg-[var(--hairline)]" />
+            <label className="flex min-h-[48px] items-center gap-3 px-4">
+              <span className="w-[64px] shrink-0 text-[14px] text-[var(--mute)]">新密码</span>
+              <input
+                type="password"
+                value={selfPass}
+                onChange={(e) => setSelfPass(e.target.value)}
+                placeholder="至少 6 位，含字母和数字"
+                autoComplete="new-password"
+                className="min-w-0 flex-1 !bg-transparent py-3 text-[16px] text-[var(--ink)] outline-none"
+              />
+            </label>
+            <div className="ml-4 h-px bg-[var(--hairline)]" />
+            <label className="flex min-h-[48px] items-center gap-3 px-4">
+              <span className="w-[64px] shrink-0 text-[14px] text-[var(--mute)]">确认</span>
+              <input
+                type="password"
+                value={selfPass2}
+                onChange={(e) => setSelfPass2(e.target.value)}
+                placeholder="再输一次新密码"
+                autoComplete="new-password"
+                className="min-w-0 flex-1 !bg-transparent py-3 text-[16px] text-[var(--ink)] outline-none"
+              />
+            </label>
+          </div>
+          <p className="px-1 text-[12px] text-[var(--mute)]">
+            修改后旧登录会话全部失效，需用新凭据重新登录。
+          </p>
+        </div>
+      </AppCenterModal>
 
       {editor ? (
         <UserEditor
