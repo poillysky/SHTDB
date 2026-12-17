@@ -15,6 +15,12 @@ import {
   saveBackupConfig,
 } from '@/lib/api/system'
 import type { BackupImportJob, BackupStatus, DataOverviewResponse } from '@/lib/api/types'
+import {
+  listExportRuns,
+  publishExportRun,
+  runExport,
+  type ExportRun,
+} from '@/lib/api/exportApi'
 import { cn } from '@/lib/utils'
 import { formatTime } from '@/features/resources/format'
 
@@ -39,6 +45,10 @@ export function DataSection() {
   const { toast } = useOverlay()
   const [overview, setOverview] = useState<DataOverviewResponse | null>(null)
   const [backup, setBackup] = useState<BackupStatus | null>(null)
+  const [exportRuns, setExportRuns] = useState<ExportRun[]>([])
+  const [exporting, setExporting] = useState<'full' | 'recent30d' | null>(null)
+  const [publishingId, setPublishingId] = useState<number | null>(null)
+  const [publishAfterExport, setPublishAfterExport] = useState(false)
   const [backupEnabled, setBackupEnabled] = useState(false)
   const [hour, setHour] = useState(3)
   const [minute, setMinute] = useState(0)
@@ -55,13 +65,18 @@ export function DataSection() {
 
   const load = useCallback(async () => {
     try {
-      const [ov, bk] = await Promise.all([fetchDataOverview(), fetchBackupStatus()])
+      const [ov, bk, ex] = await Promise.all([
+        fetchDataOverview(),
+        fetchBackupStatus(),
+        listExportRuns().catch(() => ({ runs: [] as ExportRun[] })),
+      ])
       setOverview(ov)
       setBackup(bk)
       setBackupEnabled(bk.enabled)
       setHour(bk.hour ?? 3)
       setMinute(bk.minute ?? 0)
       if (bk.import_job) setImportJob(bk.import_job)
+      setExportRuns(ex.runs)
     } catch (e) {
       toast(e instanceof Error ? e.message : '读取数据状态失败', 'error')
     } finally {
@@ -180,6 +195,38 @@ export function DataSection() {
     }
   }
 
+  async function doExport(mode: 'full' | 'recent30d'): Promise<void> {
+    if (exporting) return
+    setExporting(mode)
+    try {
+      const out = await runExport({
+        scope: 'sehuatang',
+        mode,
+        publish: publishAfterExport,
+      })
+      toast(out.message, 'success')
+      await load()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '导出失败', 'error')
+    } finally {
+      setExporting(null)
+    }
+  }
+
+  async function doPublish(run: ExportRun): Promise<void> {
+    if (publishingId != null) return
+    setPublishingId(run.id)
+    try {
+      const out = await publishExportRun(run.id)
+      toast(out.message, 'success')
+      await load()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '发布失败', 'error')
+    } finally {
+      setPublishingId(null)
+    }
+  }
+
   if (loading && !overview) {
     return <div className="py-10 text-center text-[13px] text-[var(--mute)]">加载中…</div>
   }
@@ -197,6 +244,84 @@ export function DataSection() {
           <Stat label="待抓队列" value={ov?.crawl_pending ?? 0} />
           <Stat label="已抓页面" value={ov?.crawl_pages ?? 0} />
           <Stat label="活动日志" value={ov?.activity_logs ?? 0} />
+        </div>
+      </div>
+
+      <div>
+        <div className="ios-group-title">资源包导出</div>
+        <div className="ios-group">
+          <div className="flex min-h-[52px] items-center gap-3 px-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] text-[var(--ink)]">导出后发布到 GitHub Release</p>
+              <p className="text-[11px] text-[var(--mute)]">
+                目标仓库由后端 GITHUB_REPO 配置（默认 poillysky/SHTDB）
+              </p>
+            </div>
+            <Toggle
+              checked={publishAfterExport}
+              label="导出后发布到 GitHub Release"
+              onChange={setPublishAfterExport}
+            />
+          </div>
+          <div className="flex gap-2 px-4 py-3 shadow-[inset_0_0.5px_0_0_var(--hairline)]">
+            <button
+              type="button"
+              disabled={exporting != null}
+              onClick={() => void doExport('full')}
+              className="h-10 flex-1 rounded-[10px] bg-[var(--brand)] text-[14px] font-medium text-white disabled:opacity-50"
+            >
+              {exporting === 'full' ? '导出中…' : '导出全量包'}
+            </button>
+            <button
+              type="button"
+              disabled={exporting != null}
+              onClick={() => void doExport('recent30d')}
+              className="h-10 flex-1 rounded-[10px] bg-[var(--ios-fill)] text-[14px] font-medium text-[var(--ink)] disabled:opacity-50"
+            >
+              {exporting === 'recent30d' ? '导出中…' : '导出 30 天包'}
+            </button>
+          </div>
+          {exportRuns.length > 0 ? (
+            <div className="shadow-[inset_0_0.5px_0_0_var(--hairline)]">
+              {exportRuns.slice(0, 5).map((run, i) => (
+                <div
+                  key={run.id}
+                  className={cn(
+                    'flex items-center gap-2 px-4 py-2.5',
+                    i > 0 && 'shadow-[inset_0_0.5px_0_0_var(--hairline)]',
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[12px] text-[var(--ink)]">{run.base_name}</p>
+                    <p className="truncate text-[11px] text-[var(--mute)]">
+                      {run.row_count} 条 · {run.status}
+                      {run.release_url ? ' · 已发布' : ''}
+                      {run.error ? ` · ${run.error}` : ''}
+                    </p>
+                  </div>
+                  {run.status === 'done' && !run.release_url ? (
+                    <button
+                      type="button"
+                      disabled={publishingId != null}
+                      onClick={() => void doPublish(run)}
+                      className="shrink-0 rounded-full bg-[var(--ios-fill)] px-2.5 py-1 text-[11px] text-[var(--brand)] disabled:opacity-40"
+                    >
+                      {publishingId === run.id ? '发布中…' : '发布'}
+                    </button>
+                  ) : run.release_url ? (
+                    <a
+                      href={run.release_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 text-[11px] text-[var(--brand)]"
+                    >
+                      查看
+                    </a>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
 

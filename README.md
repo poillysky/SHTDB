@@ -66,6 +66,23 @@ npm run dev
             └─ shtdb-manifest.json     # 包元信息
 ```
 
+## 一键发布到 GitHub Release
+
+后端配置（`backend/.env`）：
+
+```bash
+GITHUB_TOKEN=<有 repo 写权限的 GitHub Token>
+GITHUB_REPO=poillysky/SHTDB
+```
+
+发布方式：
+
+- 前端：系统设置 → 数据与备份 → 资源包导出，选择是否同时发布后点击导出
+- 接口：`POST /api/export/run`，body `{"scope":"sehuatang","mode":"full","publish":true}`
+- 补发：`POST /api/export/runs/{id}/publish`
+
+导出完成后会创建同名 tag 的 Release 并上传 zip 资产。
+
 ## 部署示例
 
 ```bash

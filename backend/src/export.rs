@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 use std::io::{Cursor, Write};
 use std::path::PathBuf;
+use std::time::Duration;
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -71,6 +72,9 @@ pub struct ExportRequest {
     pub scope: Option<String>,
     #[serde(default)]
     pub mode: Option<String>,
+    /// 导出后是否立即发布到 GitHub Release
+    #[serde(default)]
+    pub publish: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -85,6 +89,19 @@ pub struct ExportResult {
     pub row_count: usize,
     pub bytes: usize,
     pub sha256: String,
+    pub published: bool,
+    pub release_tag: Option<String>,
+    pub release_url: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PublishResult {
+    pub message: String,
+    pub tag: String,
+    pub release_url: String,
+    pub asset_url: String,
+    pub filename: String,
+    pub bytes: usize,
 }
 
 #[derive(Debug, Serialize, FromRow)]
@@ -98,8 +115,21 @@ pub struct ExportRunDto {
     pub sha256: Option<String>,
     pub status: String,
     pub error: Option<String>,
+    pub release_tag: Option<String>,
+    pub release_url: Option<String>,
+    pub published_at: Option<DateTime<Utc>>,
     pub started_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, FromRow)]
+struct RunRow {
+    scope: String,
+    mode: String,
+    base_name: String,
+    row_count: i32,
+    sha256: Option<String>,
+    status: String,
 }
 
 #[derive(Debug, FromRow)]
@@ -197,6 +227,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/export/run", post(run_export_handler))
         .route("/api/export/runs", get(list_runs_handler))
+        .route("/api/export/runs/{id}/publish", post(publish_run_handler))
 }
 
 async fn run_export_handler(
@@ -207,7 +238,35 @@ async fn run_export_handler(
     if !user.is_admin() {
         return Err(AppError::forbidden("没有权限执行此操作"));
     }
-    Ok(Json(run_export(&state.pool, req).await?))
+    let publish = req.publish.unwrap_or(false);
+    let mut out = run_export(
+        &state.pool,
+        ExportRequest {
+            scope: req.scope,
+            mode: req.mode,
+            publish: None,
+        },
+    )
+    .await?;
+    if publish {
+        let pubres = publish_run(&state.pool, out.id).await?;
+        out.published = true;
+        out.release_tag = Some(pubres.tag);
+        out.release_url = Some(pubres.release_url);
+        out.message = format!("{}；已发布到 GitHub Release", out.message);
+    }
+    Ok(Json(out))
+}
+
+async fn publish_run_handler(
+    State(state): State<AppState>,
+    user: AuthUser,
+    axum::extract::Path(id): axum::extract::Path<i64>,
+) -> Result<Json<PublishResult>, AppError> {
+    if !user.is_admin() {
+        return Err(AppError::forbidden("没有权限执行此操作"));
+    }
+    Ok(Json(publish_run(&state.pool, id).await?))
 }
 
 async fn list_runs_handler(
@@ -218,7 +277,8 @@ async fn list_runs_handler(
         return Err(AppError::forbidden("没有权限执行此操作"));
     }
     let runs = sqlx::query_as::<_, ExportRunDto>(
-        "SELECT id, scope, mode, base_name, row_count, bytes, sha256, status, error, started_at, finished_at \
+        "SELECT id, scope, mode, base_name, row_count, bytes, sha256, status, error, \
+                release_tag, release_url, published_at, started_at, finished_at \
          FROM export_runs ORDER BY id DESC LIMIT 50",
     )
     .fetch_all(&state.pool)
@@ -604,5 +664,241 @@ pub async fn run_export(pool: &PgPool, req: ExportRequest) -> Result<ExportResul
         row_count: count,
         bytes: outer.len(),
         sha256,
+        published: false,
+        release_tag: None,
+        release_url: None,
+    })
+}
+
+fn env_trim(name: &str) -> Option<String> {
+    std::env::var(name)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+fn validate_repo(repo: &str) -> Result<(String, String), AppError> {
+    let parts: Vec<&str> = repo.split('/').collect();
+    if parts.len() != 2
+        || parts.iter().any(|p| {
+            p.is_empty()
+                || !p
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+        })
+    {
+        return Err(AppError::bad_request("GITHUB_REPO 格式应为 owner/repo"));
+    }
+    Ok((parts[0].to_string(), parts[1].to_string()))
+}
+
+fn github_headers(token: &str, accept: &str) -> reqwest::header::HeaderMap {
+    use reqwest::header::{HeaderMap, HeaderValue};
+    let mut headers = HeaderMap::new();
+    if let Ok(v) = HeaderValue::from_str(&format!("Bearer {token}")) {
+        headers.insert(reqwest::header::AUTHORIZATION, v);
+    }
+    if let Ok(v) = HeaderValue::from_str(accept) {
+        headers.insert(reqwest::header::ACCEPT, v);
+    }
+    headers.insert(
+        reqwest::header::USER_AGENT,
+        HeaderValue::from_static("SHTDB-Release"),
+    );
+    headers.insert(
+        reqwest::header::HeaderName::from_static("x-github-api-version"),
+        HeaderValue::from_static("2022-11-28"),
+    );
+    headers
+}
+
+async fn upload_release_asset(
+    client: &reqwest::Client,
+    upload_url: &str,
+    headers: &reqwest::header::HeaderMap,
+    filename: &str,
+    bytes: Vec<u8>,
+) -> Result<(reqwest::StatusCode, serde_json::Value), AppError> {
+    let resp = client
+        .post(upload_url)
+        .query(&[("name", filename)])
+        .headers(headers.clone())
+        .header(reqwest::header::CONTENT_TYPE, "application/zip")
+        .body(bytes)
+        .send()
+        .await
+        .map_err(AppError::internal)?;
+    let status = resp.status();
+    let body: serde_json::Value = resp.json().await.unwrap_or(serde_json::Value::Null);
+    Ok((status, body))
+}
+
+/// 把已完成的导出包发布到 GitHub Release（目标仓库默认 `poillysky/SHTDB`）。
+pub async fn publish_run(pool: &PgPool, run_id: i64) -> Result<PublishResult, AppError> {
+    let run = sqlx::query_as::<_, RunRow>(
+        "SELECT scope, mode, base_name, row_count, sha256, status FROM export_runs WHERE id = $1",
+    )
+    .bind(run_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::not_found("导出记录不存在"))?;
+    if run.status != "done" {
+        return Err(AppError::bad_request("只有已完成的导出才能发布"));
+    }
+    let token = env_trim("GITHUB_TOKEN")
+        .ok_or_else(|| AppError::bad_request("未配置 GITHUB_TOKEN，无法发布到 GitHub"))?;
+    let repo_raw = env_trim("GITHUB_REPO").unwrap_or_else(|| "poillysky/SHTDB".to_string());
+    let (owner, repo_name) = validate_repo(&repo_raw)?;
+    let repo = format!("{owner}/{repo_name}");
+    let api_base = env_trim("GITHUB_API_BASE").unwrap_or_else(|| "https://api.github.com".to_string());
+    let api_base = api_base.trim_end_matches('/').to_string();
+    let upload_base =
+        env_trim("GITHUB_UPLOAD_BASE").unwrap_or_else(|| "https://uploads.github.com".to_string());
+    let upload_base = upload_base.trim_end_matches('/').to_string();
+
+    let export_dir = PathBuf::from(env_trim("EXPORT_DIR").unwrap_or_else(|| "data/exports".to_string()));
+    let filename = format!("{}.zip", run.base_name);
+    let path = export_dir.join(&filename);
+    let bytes = std::fs::read(&path)
+        .map_err(|e| AppError::internal(format!("读取导出文件失败: {e}")))?;
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(600))
+        .build()
+        .map_err(AppError::internal)?;
+    let tag = run.base_name.clone();
+    let body_text = format!(
+        "SHTDB 资源包\n\n- scope: {}\n- mode: {}\n- rows: {}\n- sha256: {}",
+        run.scope,
+        run.mode,
+        run.row_count,
+        run.sha256.as_deref().unwrap_or("")
+    );
+
+    // 1) 创建 Release；已存在同名 tag 时复用
+    let release_api = format!("{api_base}/repos/{repo}/releases");
+    let resp = client
+        .post(&release_api)
+        .headers(github_headers(&token, "application/vnd.github+json"))
+        .json(&json!({
+            "tag_name": tag,
+            "name": tag,
+            "body": body_text,
+            "draft": false,
+            "prerelease": false,
+        }))
+        .send()
+        .await
+        .map_err(AppError::internal)?;
+    let status = resp.status();
+    let release_json: serde_json::Value = resp.json().await.unwrap_or(serde_json::Value::Null);
+    let (release_id, release_url) = if status.is_success() {
+        (
+            release_json.get("id").and_then(|v| v.as_i64()),
+            release_json
+                .get("html_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string(),
+        )
+    } else if status.as_u16() == 422 {
+        let get_resp = client
+            .get(format!("{api_base}/repos/{repo}/releases/tags/{tag}"))
+            .headers(github_headers(&token, "application/vnd.github+json"))
+            .send()
+            .await
+            .map_err(AppError::internal)?;
+        if !get_resp.status().is_success() {
+            return Err(AppError::internal(format!(
+                "创建 GitHub Release 失败: {status} {release_json}"
+            )));
+        }
+        let existing: serde_json::Value = get_resp.json().await.unwrap_or(serde_json::Value::Null);
+        (
+            existing.get("id").and_then(|v| v.as_i64()),
+            existing
+                .get("html_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string(),
+        )
+    } else {
+        return Err(AppError::internal(format!(
+            "创建 GitHub Release 失败: {status} {release_json}"
+        )));
+    };
+    let release_id = release_id.ok_or_else(|| AppError::internal("GitHub Release 响应缺少 id"))?;
+
+    // 2) 上传资产；同名资产已存在时先删除再重传
+    let upload_url = format!("{upload_base}/repos/{repo}/releases/{release_id}/assets");
+    let upload_headers = github_headers(&token, "application/vnd.github+json");
+    let (mut up_status, mut up_json) = upload_release_asset(
+        &client,
+        &upload_url,
+        &upload_headers,
+        &filename,
+        bytes.clone(),
+    )
+    .await?;
+    if up_status.as_u16() == 422 {
+        let assets_resp = client
+            .get(format!("{api_base}/repos/{repo}/releases/{release_id}/assets"))
+            .headers(github_headers(&token, "application/vnd.github+json"))
+            .send()
+            .await
+            .map_err(AppError::internal)?;
+        let assets: serde_json::Value = assets_resp.json().await.unwrap_or(serde_json::Value::Null);
+        if let Some(arr) = assets.as_array() {
+            if let Some(asset) = arr
+                .iter()
+                .find(|a| a.get("name").and_then(|v| v.as_str()) == Some(filename.as_str()))
+            {
+                if let Some(asset_id) = asset.get("id").and_then(|v| v.as_i64()) {
+                    let _ = client
+                        .delete(format!("{api_base}/repos/{repo}/releases/assets/{asset_id}"))
+                        .headers(github_headers(&token, "application/vnd.github+json"))
+                        .send()
+                        .await;
+                }
+            }
+        }
+        let retry = upload_release_asset(
+            &client,
+            &upload_url,
+            &upload_headers,
+            &filename,
+            bytes.clone(),
+        )
+        .await?;
+        up_status = retry.0;
+        up_json = retry.1;
+    }
+    if !up_status.is_success() {
+        return Err(AppError::internal(format!(
+            "上传 GitHub Release 资产失败: {up_status} {up_json}"
+        )));
+    }
+    let asset_url = up_json
+        .get("browser_download_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+
+    sqlx::query(
+        "UPDATE export_runs SET release_tag = $2, release_url = $3, published_at = now() WHERE id = $1",
+    )
+    .bind(run_id)
+    .bind(&tag)
+    .bind(&release_url)
+    .execute(pool)
+    .await?;
+
+    Ok(PublishResult {
+        message: format!("已发布到 GitHub Release：{tag}"),
+        tag,
+        release_url,
+        asset_url,
+        filename,
+        bytes: bytes.len(),
     })
 }
