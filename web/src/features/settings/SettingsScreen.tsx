@@ -54,12 +54,12 @@ type Stack = { kind: 'hub' } | { kind: 'section'; id: SectionId }
 const SECTIONS: Array<{ id: SectionId; label: string; icon: typeof Info }> = [
   { id: 'account', label: '账号', icon: Users },
   { id: 'appearance', label: '外观', icon: Palette },
-  { id: 'network', label: '网络与代理', icon: Globe },
   { id: 'resource-format', label: '资源格式', icon: FileText },
   { id: 'data-overview', label: '数据概览', icon: BarChart3 },
   { id: 'export', label: '资源包导出', icon: Package },
   { id: 'backup', label: '资源库备份', icon: Archive },
   { id: 'data-reset', label: '导入与清空', icon: RotateCcw },
+  { id: 'network', label: '网络与代理', icon: Globe },
   { id: 'about', label: '关于', icon: Info },
 ]
 
