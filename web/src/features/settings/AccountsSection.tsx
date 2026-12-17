@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronRight, KeyRound, LogOut, ShieldCheck, Trash2 } from 'lucide-react'
+import { ChevronRight, KeyRound, LogOut, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import { useOverlay } from '@/components/overlay/OverlayContext'
 import { AppCenterModal } from '@/components/ui/AppCenterModal'
 import { Toggle } from '@/components/ui/Toggle'
@@ -106,18 +106,24 @@ export function AccountsSection() {
 
   return (
     <div className="flex flex-col gap-5 pb-8 pt-2">
-      <div className="card flex items-center gap-4 p-4">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5ac8fa] to-[var(--brand)] text-[24px] font-semibold text-white shadow-[0_8px_20px_rgba(0,122,255,0.3)]">
-          {(username || 'S').slice(0, 1).toUpperCase()}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <span className="max-w-full truncate text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
-            {username || '未设置用户名'}
+      <div className="relative overflow-hidden rounded-[20px] border border-white/60 bg-gradient-to-br from-[#eaf4ff] via-[#f5f9ff] to-white p-4 shadow-[0_12px_30px_-16px_rgba(0,122,255,0.35)] dark:border-white/5 dark:from-[#1b2433] dark:via-[#151c28] dark:to-[#10151f]">
+        <span className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[var(--brand)]/10 blur-2xl" />
+        <div className="relative flex items-center gap-4">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5ac8fa] to-[var(--brand)] text-[24px] font-semibold text-white shadow-[0_8px_20px_rgba(0,122,255,0.3)] ring-4 ring-white/70 dark:ring-white/10">
+            {(username || 'S').slice(0, 1).toUpperCase()}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(0,122,255,0.1)] px-2 py-0.5 text-[11px] font-medium text-[var(--brand)]">
-            <ShieldCheck size={11} />
-            管理员
-          </span>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+            <div className="flex min-w-0 max-w-full items-center gap-2">
+              <span className="truncate text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                {username || '未设置用户名'}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--brand)]/12 px-2 py-0.5 text-[11px] font-medium text-[var(--brand)]">
+                <ShieldCheck size={11} />
+                管理员
+              </span>
+            </div>
+            <span className="text-[12px] text-[var(--mute)]">当前登录账号</span>
+          </div>
         </div>
       </div>
 
@@ -127,21 +133,120 @@ export function AccountsSection() {
           <button
             type="button"
             onClick={() => setEditingSelf(true)}
-            className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left active:bg-[var(--ios-fill)]"
+            className="flex min-h-[60px] w-full items-center gap-3 px-4 text-left active:bg-[var(--ios-fill)]"
           >
-            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] bg-[rgba(0,122,255,0.1)] text-[var(--brand)]">
-              <KeyRound size={17} />
+            <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#e8f3ff] to-[#d7eaff] text-[var(--brand)] dark:from-[#1e2a3d] dark:to-[#182235]">
+              <KeyRound size={18} />
             </span>
-            <span className="min-w-0 flex-1 text-[16px] text-[var(--ink)]">修改密码</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] text-[var(--ink)]">修改用户名 / 密码</span>
+              <span className="block text-[11px] text-[var(--mute)]">修改后需用新凭据重新登录</span>
+            </span>
             <ChevronRight size={18} className="shrink-0 text-[var(--mute)]" />
           </button>
         </div>
       </div>
 
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between px-1.5 pt-1">
+          <span className="text-[13px] font-semibold tracking-[0.02em] text-[var(--text-secondary)]">
+            账号管理
+            <span className="ml-1.5 rounded-full bg-[var(--ios-fill)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--mute)]">
+              {users.length}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setEditor({ mode: 'create' })}
+            className="flex items-center gap-1 rounded-full bg-[var(--brand)] px-3 py-1.5 text-[12px] font-medium text-white shadow-[0_4px_12px_-4px_rgba(0,122,255,0.5)] active:opacity-80"
+          >
+            <UserPlus size={14} />
+            新增账号
+          </button>
+        </div>
+
+        {loading && users.length === 0 ? (
+          <div className="card py-8 text-center text-[13px] text-[var(--mute)]">加载中…</div>
+        ) : users.length === 0 ? (
+          <div className="card py-8 text-center text-[13px] text-[var(--mute)]">暂无账号数据</div>
+        ) : (
+          <div className="ios-group">
+            {users.map((u, i) => {
+              const isSelf = u.username === username
+              return (
+                <div
+                  key={u.id}
+                  className={cn(
+                    'flex items-center gap-3 px-4 py-3.5',
+                    i > 0 && 'shadow-[inset_0_0.5px_0_0_var(--hairline)]',
+                  )}
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e8f3ff] to-[#d7eaff] text-[15px] font-semibold text-[var(--brand)] dark:from-[#1e2a3d] dark:to-[#182235]">
+                    {(u.display_name || u.username || '?').slice(0, 1).toUpperCase()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditor({ mode: 'edit', user: u })}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-[15px] font-medium text-[var(--ink)]">
+                        {u.display_name || u.username}
+                      </span>
+                      {isSelf ? (
+                        <span className="shrink-0 rounded-full bg-[var(--brand)]/12 px-1.5 py-0.5 text-[10px] font-medium text-[var(--brand)]">
+                          当前
+                        </span>
+                      ) : null}
+                      {!u.is_active ? (
+                        <span className="shrink-0 rounded-full bg-slate-500/15 px-1.5 py-0.5 text-[10px] text-slate-500">
+                          已停用
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {u.roles.length > 0 ? (
+                        u.roles.map((r) => (
+                          <span
+                            key={r}
+                            className="rounded-full bg-[var(--ios-fill)] px-1.5 py-0.5 text-[10px] text-[var(--mute)]"
+                          >
+                            {roleLabel(r)}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-[10px] text-[var(--mute)]">无角色</span>
+                      )}
+                      <span className="truncate text-[11px] text-[var(--mute)]">
+                        @{u.username}
+                        {u.last_login_at ? ` · ${formatTime(u.last_login_at)}` : ''}
+                      </span>
+                    </div>
+                  </button>
+                  <Toggle
+                    checked={u.is_active}
+                    label={`启用账号 ${u.username}`}
+                    onChange={(v) => void toggleActive(u, v)}
+                  />
+                  <button
+                    type="button"
+                    aria-label="删除账号"
+                    onClick={() => setRemoving(u)}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-red-400 active:bg-red-500/10"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
       <div className="ios-group">
         <button
           type="button"
-          className="flex min-h-[52px] w-full items-center justify-center gap-1.5 px-4 text-[16px] font-medium text-[#ff3b30] active:bg-[var(--ios-fill)]"
+          className="flex min-h-[52px] w-full items-center justify-center gap-1.5 px-4 text-[15px] font-medium text-[#ff3b30] active:bg-[var(--ios-fill)]"
           onClick={() =>
             void logout()
               .then(() => toast('已退出', 'success'))
@@ -151,80 +256,6 @@ export function AccountsSection() {
           <LogOut size={17} />
           退出登录
         </button>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="ios-group-title">账号管理</div>
-        <button
-          type="button"
-          onClick={() => setEditor({ mode: 'create' })}
-          className="h-11 rounded-[12px] bg-[var(--brand)] text-[15px] font-semibold text-white"
-        >
-          新增账号
-        </button>
-
-        {loading && users.length === 0 ? (
-          <div className="py-8 text-center text-[13px] text-[var(--mute)]">加载中…</div>
-        ) : users.length === 0 ? (
-          <div className="py-8 text-center text-[13px] text-[var(--mute)]">暂无账号数据</div>
-        ) : (
-          <div className="ios-group">
-            {users.map((u, i) => (
-              <div
-                key={u.id}
-                className={cn(
-                  'flex items-center gap-3 px-4 py-3',
-                  i > 0 && 'shadow-[inset_0_0.5px_0_0_var(--hairline)]',
-                )}
-              >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[rgba(0,122,255,0.1)] text-[15px] font-semibold text-[var(--brand)]">
-                  {(u.display_name || u.username || '?').slice(0, 1).toUpperCase()}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setEditor({ mode: 'edit', user: u })}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[14px] font-medium text-[var(--ink)]">
-                      {u.display_name || u.username}
-                    </span>
-                    {!u.is_active ? (
-                      <span className="shrink-0 rounded-full bg-slate-500/15 px-1.5 py-0.5 text-[10px] text-slate-500">
-                        已停用
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="truncate text-[11px] text-[var(--mute)]">
-                    {u.username} · {u.roles.map(roleLabel).join(' / ') || '无角色'}
-                    {u.last_login_at ? ` · ${formatTime(u.last_login_at)}` : ''}
-                  </p>
-                </button>
-                <Toggle
-                  checked={u.is_active}
-                  label={`启用账号 ${u.username}`}
-                  onChange={(v) => void toggleActive(u, v)}
-                />
-                <button
-                  type="button"
-                  aria-label="编辑账号"
-                  onClick={() => setEditor({ mode: 'edit', user: u })}
-                  className="shrink-0 text-[var(--mute)]"
-                >
-                  <ChevronRight size={16} />
-                </button>
-                <button
-                  type="button"
-                  aria-label="删除账号"
-                  onClick={() => setRemoving(u)}
-                  className="shrink-0 text-red-500"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <AppCenterModal
