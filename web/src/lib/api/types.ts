@@ -33,6 +33,9 @@ export interface InfoResponse {
   uptime_ms: number
   auth_enabled: boolean
   config_version: number
+  database?: string
+  export_format?: string
+  github_repo?: string
 }
 
 /** `GET /api/system`：资源库运维快照。 */
@@ -60,6 +63,7 @@ export interface DataOverview {
   activity_logs: number
   sources?: number
   boards?: number
+  links?: number
 }
 
 export interface DataOverviewResponse {
@@ -243,6 +247,10 @@ export interface ForumCrawlerConfig {
   web_crawler_max_list_pages: number
   web_crawler_fetch_retries: number
   web_crawler_thread_timeout: number
+  web_crawler_random_tid_min?: number
+  web_crawler_random_tid_max?: number
+  web_crawler_random_tid_probe?: number
+  web_crawler_random_tid_import_target?: number
   enabled_board_fids?: string[]
   active_board_fid: string
   board_list_cursors?: Record<string, number>

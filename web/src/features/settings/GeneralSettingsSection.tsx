@@ -2,7 +2,19 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useOverlay } from '@/components/overlay/OverlayContext'
+import { cn } from '@/lib/utils'
 import { fetchSiteSettings, saveSiteSettings } from '@/lib/api/system'
+
+const RESOURCE_FORMAT = [
+  { no: 1, name: '标题', note: '' },
+  { no: 2, name: '文件大小', note: '帖子内容 → 标题 → 资源链接，命中即停' },
+  { no: 3, name: '预览图', note: '最多 6 张' },
+  { no: 4, name: '来源论坛名', note: '' },
+  { no: 5, name: '来源板块名', note: '含子分类，如：国产原创 · 国产无码' },
+  { no: 6, name: 'magnet 或 ED2K 链接', note: '' },
+  { no: 7, name: '帖子原链接', note: '' },
+  { no: 8, name: '资源解压密码', note: '如有则解析入库，无则留空' },
+] as const
 
 function Field({
   label,
@@ -127,6 +139,36 @@ export function GeneralSettingsSection() {
         代理用于联通探测与 HTTP 读帖。FlareSolverr 可空：未填时遇到 Cloudflare 走浏览器等待；填写后优先用它过验证并写入
         Cookie。请求延迟与冷却在论坛配置中调整。
       </p>
+
+      <div>
+        <div className="ios-group-title">统一入库资源格式</div>
+        <div className="ios-group">
+          {RESOURCE_FORMAT.map((item, i) => (
+            <div
+              key={item.no}
+              className={cn(
+                'flex items-center gap-3 px-4 py-2.5',
+                i > 0 && 'shadow-[inset_0_0.5px_0_0_var(--hairline)]',
+              )}
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgba(0,122,255,0.1)] text-[10px] font-semibold tabular-nums text-[var(--brand)]">
+                {item.no}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] text-[var(--ink)]">{item.name}</span>
+                {item.note ? (
+                  <span className="block text-[11px] leading-relaxed text-[var(--mute)]">
+                    {item.note}
+                  </span>
+                ) : null}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="px-1 pt-2 text-[11px] leading-relaxed text-[var(--mute)]">
+          站点级统一格式，不按论坛单独配置。
+        </p>
+      </div>
 
       <button
         type="submit"

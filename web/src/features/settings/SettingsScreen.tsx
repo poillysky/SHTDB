@@ -172,6 +172,14 @@ function AboutSection() {
         <Divider />
         <Row label="运行中任务" value={sys ? `${sys.tasks_running}` : '—'} />
       </Group>
+
+      <Group title="资源包">
+        <Row label="数据库" value={info?.database ?? 'PostgreSQL / shtdb'} />
+        <Divider />
+        <Row label="导出格式" value={info?.export_format ?? 'avdb-compatible + shtdb-extras'} />
+        <Divider />
+        <Row label="发布目标" value={info?.github_repo ?? 'poillysky/SHTDB'} />
+      </Group>
     </div>
   )
 }

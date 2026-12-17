@@ -290,7 +290,7 @@ export function ForumDetail({
           </div>
 
           <div>
-            <div className="ios-group-title">运行参数</div>
+            <div className="ios-group-title">基础参数</div>
             <div className="ios-group">
               <TextField
                 label="入口 URL（逗号分隔）"
@@ -298,46 +298,185 @@ export function ForumDetail({
                 onChange={(v) => patch({ web_crawl_urls: v })}
                 multiline
               />
-              <NumberField
-                label="采集间隔（分钟）"
-                value={config.web_crawler_interval_minutes}
-                onChange={(v) => patch({ web_crawler_interval_minutes: v })}
-                min={1}
-              />
+              {forumId === '2048' ? (
+                <TextField
+                  label="上次成功入口"
+                  value={config.preferred_entry_url || ''}
+                  onChange={(v) => patch({ preferred_entry_url: v })}
+                  placeholder="可选，优先尝试该入口"
+                />
+              ) : null}
+              <div className="flex min-h-[52px] items-center gap-3 px-4">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] text-[var(--ink)]">轮间间隔</span>
+                  <span className="block text-[11px] text-[var(--mute)]">
+                    一轮结束立即下一轮
+                  </span>
+                </span>
+                <span className="shrink-0 text-[13px] text-[var(--mute)]">连续无间隔</span>
+              </div>
               <NumberField
                 label="请求延迟（秒）"
+                hint="每帖间隔，默认 1 秒"
                 value={config.web_crawler_request_delay}
                 onChange={(v) => patch({ web_crawler_request_delay: v })}
                 min={0}
               />
               <NumberField
-                label="超时（秒）"
+                label="单轮目标入库数"
+                hint="0 表示不限制"
+                value={config.web_crawler_target_imports}
+                onChange={(v) => patch({ web_crawler_target_imports: v })}
+                min={0}
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="ios-group-title">请求与限速</div>
+            <div className="ios-group">
+              <NumberField
+                label="请求超时（秒）"
+                hint="单次打开网页最多等多久"
                 value={config.web_crawler_timeout}
                 onChange={(v) => patch({ web_crawler_timeout: v })}
                 min={1}
               />
               <NumberField
+                label="取页重试次数"
+                hint="打开失败时再试几次"
+                value={config.web_crawler_fetch_retries}
+                onChange={(v) => patch({ web_crawler_fetch_retries: v })}
+                min={0}
+              />
+              <NumberField
+                label="连续失败阈值"
+                hint="连续失败这么多次就暂停"
+                value={config.web_crawler_fetch_failure_threshold}
+                onChange={(v) => patch({ web_crawler_fetch_failure_threshold: v })}
+                min={1}
+              />
+              <NumberField
+                label="失败冷却（秒）"
+                hint="暂停时歇多久"
+                value={config.web_crawler_fetch_cooldown_seconds}
+                onChange={(v) => patch({ web_crawler_fetch_cooldown_seconds: v })}
+                min={0}
+              />
+              <NumberField
+                label="每轮最大冷却"
+                hint="本轮暂停超过此次数就结束本轮"
+                value={config.web_crawler_fetch_max_cooldowns}
+                onChange={(v) => patch({ web_crawler_fetch_max_cooldowns: v })}
+                min={1}
+              />
+              <NumberField
+                label="自动节流上限（秒）"
+                hint="失败变多时自动多等，最多等到该秒数"
+                value={config.web_crawler_autothrottle_max_delay}
+                onChange={(v) => patch({ web_crawler_autothrottle_max_delay: v })}
+                min={0}
+              />
+              <NumberField
+                label="自动节流采样窗口"
+                hint="用最近多少次请求判断成功率"
+                value={config.web_crawler_autothrottle_window}
+                onChange={(v) => patch({ web_crawler_autothrottle_window: v })}
+                min={1}
+              />
+              <NumberField
+                label="单帖超时（秒）"
+                hint="0 表示不限制，默认 120"
+                value={config.web_crawler_thread_timeout}
+                onChange={(v) => patch({ web_crawler_thread_timeout: v })}
+                min={0}
+              />
+              <NumberField
+                label="单轮最多抓帖数"
+                hint="0 表示不限制"
+                value={config.web_crawler_max_threads_per_run}
+                onChange={(v) => patch({ web_crawler_max_threads_per_run: v })}
+                min={0}
+              />
+              <TextField
+                label="浏览器标识（UA）"
+                value={config.web_crawler_ua}
+                onChange={(v) => patch({ web_crawler_ua: v })}
+                placeholder="留空使用默认 UA"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="ios-group-title">列表与扫新</div>
+            <div className="ios-group">
+              <NumberField
                 label="每板块列表页数"
+                hint="深扫每轮最多翻这么多页"
                 value={config.web_crawler_list_pages_per_board}
                 onChange={(v) => patch({ web_crawler_list_pages_per_board: v })}
                 min={1}
               />
               <NumberField
-                label="单轮最多抓帖数"
-                value={config.web_crawler_max_threads_per_run}
-                onChange={(v) => patch({ web_crawler_max_threads_per_run: v })}
+                label="扫新帖页数（全局）"
+                hint="默认 20"
+                value={config.web_crawler_manual_head_pages ?? 20}
+                onChange={(v) => patch({ web_crawler_manual_head_pages: v })}
                 min={1}
               />
               <NumberField
-                label="列表页上限（0=不限）"
+                label="扫新帖早停页数"
+                hint="连续这么多页都是旧帖就提前结束，默认 2"
+                value={config.web_crawler_list_known_stop_pages ?? 2}
+                onChange={(v) => patch({ web_crawler_list_known_stop_pages: v })}
+                min={1}
+              />
+              <NumberField
+                label="板块刷新间隔（小时）"
+                hint="默认 12"
+                value={config.web_crawler_board_refresh_hours}
+                onChange={(v) => patch({ web_crawler_board_refresh_hours: v })}
+                min={1}
+              />
+              <NumberField
+                label="列表页总上限"
+                hint="硬上限；0 表示不限"
                 value={config.web_crawler_max_list_pages}
                 onChange={(v) => patch({ web_crawler_max_list_pages: v })}
                 min={0}
               />
+            </div>
+          </div>
+
+          <div>
+            <div className="ios-group-title">随机抓帖</div>
+            <div className="ios-group">
               <NumberField
-                label="单轮目标入库数"
-                value={config.web_crawler_target_imports}
-                onChange={(v) => patch({ web_crawler_target_imports: v })}
+                label="随机 TID 下限"
+                hint="默认 80000"
+                value={config.web_crawler_random_tid_min ?? 80000}
+                onChange={(v) => patch({ web_crawler_random_tid_min: v })}
+                min={1}
+              />
+              <NumberField
+                label="随机 TID 上限"
+                hint="默认 500000"
+                value={config.web_crawler_random_tid_max ?? 500000}
+                onChange={(v) => patch({ web_crawler_random_tid_max: v })}
+                min={1}
+              />
+              <NumberField
+                label="单轮探测数"
+                hint="每轮最多探测多少个 TID"
+                value={config.web_crawler_random_tid_probe ?? 500}
+                onChange={(v) => patch({ web_crawler_random_tid_probe: v })}
+                min={1}
+              />
+              <NumberField
+                label="目标入库数"
+                hint="0 表示不限制"
+                value={config.web_crawler_random_tid_import_target ?? 0}
+                onChange={(v) => patch({ web_crawler_random_tid_import_target: v })}
                 min={0}
               />
             </div>

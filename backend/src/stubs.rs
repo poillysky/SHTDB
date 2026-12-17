@@ -30,12 +30,6 @@ pub fn router() -> Router<AppState> {
         .route("/api/resources/ids", get(resources_ids))
         .route("/api/crawler/status", get(crawler_status))
         .route("/api/forum/rules", get(forum_rules))
-        .route("/api/settings", get(get_settings).put(put_settings))
-        .route("/api/system/data-overview", get(data_overview))
-        .route("/api/system/backup", get(backup_status))
-        .route("/api/system/backup/import/status", get(backup_import_status))
-        .route("/api/system/reset-crawl", post(reset_stub))
-        .route("/api/system/reset-resources", post(reset_stub))
         .route("/api/crawler/activity/clear", post(activity_clear))
 }
 
@@ -54,6 +48,12 @@ async fn info(State(state): State<AppState>) -> Json<Value> {
         "uptime_ms": state.started_at.elapsed().as_millis() as i64,
         "auth_enabled": true,
         "config_version": 0,
+        "database": "PostgreSQL / shtdb",
+        "export_format": "avdb-compatible + shtdb-extras",
+        "github_repo": std::env::var("GITHUB_REPO")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "poillysky/SHTDB".to_string()),
     }))
 }
 
@@ -145,61 +145,6 @@ async fn forum_rules() -> Json<Value> {
         "forums": [],
         "forum_configs": {},
     }))
-}
-
-async fn get_settings() -> Json<Value> {
-    Json(json!({
-        "web_crawler_proxy": "",
-        "search_frontend_url": "http://localhost:3010",
-        "flaresolverr_url": "",
-        "crawl_interval_label": "连续无间隔",
-    }))
-}
-
-async fn put_settings() -> Json<Value> {
-    Json(json!({
-        "message": "已保存",
-        "web_crawler_proxy": "",
-        "search_frontend_url": "http://localhost:3010",
-        "flaresolverr_url": "",
-        "crawl_interval_label": "连续无间隔",
-    }))
-}
-
-async fn data_overview() -> Json<Value> {
-    Json(json!({
-        "overview": {
-            "resources": 0,
-            "resource_sources": 0,
-            "import_jobs": 0,
-            "crawl_pages": 0,
-            "crawl_pending": 0,
-            "crawl_boards": 0,
-            "activity_logs": 0,
-        },
-        "crawler_running": false,
-        "crawler_enabled": false,
-    }))
-}
-
-async fn backup_status() -> Json<Value> {
-    Json(json!({
-        "enabled": false,
-        "hour": 3,
-        "minute": 0,
-        "file": { "exists": false, "bytes": 0 },
-    }))
-}
-
-async fn backup_import_status() -> Json<Value> {
-    Json(json!({
-        "busy": false,
-        "import_job": { "active": false, "phase": "idle", "percent": 0, "message": "" },
-    }))
-}
-
-async fn reset_stub() -> Json<Value> {
-    Json(json!({ "message": "暂未实现" }))
 }
 
 async fn activity_clear() -> Json<Value> {

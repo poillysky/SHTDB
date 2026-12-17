@@ -3,6 +3,7 @@ mod config;
 mod error;
 mod export;
 mod http;
+mod settings;
 mod state;
 mod stubs;
 
@@ -36,6 +37,7 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("migrations applied");
 
     let state = AppState::new(pool);
+    settings::spawn_backup_scheduler(state.pool.clone());
     let app = http::router(state);
     let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;
     tracing::info!("shtdbd listening on {}", config.bind_addr);

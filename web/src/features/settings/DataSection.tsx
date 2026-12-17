@@ -239,10 +239,10 @@ export function DataSection() {
         <div className="ios-group-title">当前数据量</div>
         <div className="grid grid-cols-3 gap-2">
           <Stat label="资源数" value={ov?.resources ?? 0} />
-          <Stat label="资源来源" value={ov?.resource_sources ?? 0} />
-          <Stat label="导入任务" value={ov?.import_jobs ?? 0} />
-          <Stat label="待抓队列" value={ov?.crawl_pending ?? 0} />
-          <Stat label="已抓页面" value={ov?.crawl_pages ?? 0} />
+          <Stat label="链接数" value={ov?.links ?? 0} />
+          <Stat label="来源数" value={ov?.sources ?? 0} />
+          <Stat label="来源记录" value={ov?.resource_sources ?? 0} />
+          <Stat label="导出任务" value={ov?.import_jobs ?? 0} />
           <Stat label="活动日志" value={ov?.activity_logs ?? 0} />
         </div>
       </div>
@@ -392,12 +392,12 @@ export function DataSection() {
         <div className="ios-group">
           <div className="flex flex-col gap-2 px-4 py-3">
             <p className="text-[12px] leading-relaxed text-[var(--mute)]">
-              把备份中的资源合并进当前库：相同 hash 更新去重，不清空现有数据。爬虫在跑时会先停再导再恢复。
+              从备份文件恢复资源库：会替换当前资源、链接与来源记录，账号与设置不受影响。支持 SHTDB 导出的 .json.gz 备份。
             </p>
             <input
               ref={fileRef}
               type="file"
-              accept=".sql,.gz,.dump,.backup"
+              accept=".json,.gz,.json.gz"
               disabled={!!busy || !!importJob?.active}
               onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
               className="w-full text-[13px] text-[var(--ink)] file:mr-3 file:rounded-full file:border-0 file:bg-[var(--ios-fill)] file:px-3 file:py-1.5 file:text-[13px] file:text-[var(--ink)]"
@@ -513,8 +513,8 @@ export function DataSection() {
       >
         <p className="text-[14px] leading-relaxed text-[var(--mute)]">
           {confirm === 'backup'
-            ? '将覆盖磁盘上的同一份资源备份；若爬虫正在运行会先停止，备份完成后恢复原状态。确定继续？'
-            : '将把备份中的资源合并进当前库；若爬虫在跑会先停再导再恢复。确定继续？'}
+            ? '将覆盖磁盘上的同一份资源备份文件。确定继续？'
+            : '将用备份文件替换当前资源库内容，确定继续？'}
         </p>
       </AppCenterModal>
     </div>
