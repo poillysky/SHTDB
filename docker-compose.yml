@@ -1,0 +1,42 @@
+services:
+  shtdb:
+    image: poillysky/shtdb:latest
+    container_name: shtdb
+    restart: unless-stopped
+    ports:
+      - 8080:18081
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/shtdb}
+      - BIND_ADDR=0.0.0.0:18081
+      - EXPORT_DIR=/app/data/exports
+      - TZ=${TZ:-Asia/Shanghai}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - shtdb_net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: shtdb-postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-shtdb}
+      - TZ=${TZ:-Asia/Shanghai}
+    volumes:
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-shtdb}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shtdb_net
+
+networks:
+  shtdb_net:
+    driver: bridge
