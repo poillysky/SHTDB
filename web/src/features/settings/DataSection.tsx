@@ -41,169 +41,86 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   )
 }
 
-export function DataSection() {
+export function DataOverviewSection() {
   const { toast } = useOverlay()
   const [overview, setOverview] = useState<DataOverviewResponse | null>(null)
-  const [backup, setBackup] = useState<BackupStatus | null>(null)
-  const [exportRuns, setExportRuns] = useState<ExportRun[]>([])
-  const [exporting, setExporting] = useState<'full' | 'recent30d' | null>(null)
-  const [publishingId, setPublishingId] = useState<number | null>(null)
-  const [publishAfterExport, setPublishAfterExport] = useState(false)
-  const [backupEnabled, setBackupEnabled] = useState(false)
-  const [hour, setHour] = useState(3)
-  const [minute, setMinute] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [savingBackup, setSavingBackup] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [importJob, setImportJob] = useState<BackupImportJob | null>(null)
-  const [uploadPct, setUploadPct] = useState(0)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [importFile, setImportFile] = useState<File | null>(null)
-  const [confirm, setConfirm] = useState<'backup' | 'import' | null>(null)
-  const [confirmCrawl, setConfirmCrawl] = useState('')
-  const [confirmResources, setConfirmResources] = useState('')
 
   const load = useCallback(async () => {
     try {
-      const [ov, bk, ex] = await Promise.all([
-        fetchDataOverview(),
-        fetchBackupStatus(),
-        listExportRuns().catch(() => ({ runs: [] as ExportRun[] })),
-      ])
-      setOverview(ov)
-      setBackup(bk)
-      setBackupEnabled(bk.enabled)
-      setHour(bk.hour ?? 3)
-      setMinute(bk.minute ?? 0)
-      if (bk.import_job) setImportJob(bk.import_job)
-      setExportRuns(ex.runs)
+      setOverview(await fetchDataOverview())
     } catch (e) {
-      toast(e instanceof Error ? e.message : '读取数据状态失败', 'error')
+      toast(e instanceof Error ? e.message : '读取数据概览失败', 'error')
     } finally {
       setLoading(false)
     }
   }, [toast])
 
   useEffect(() => {
-    // 读取数据概览与备份状态属于 effect 的正当用途
+    // 读取数据概览属于 effect 的正当用途
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
 
-  // 导入任务进行中：轮询状态
+  if (loading && !overview) {
+    return <div className="py-10 text-center text-[13px] text-[var(--mute)]">加载中…</div>
+  }
+  const ov = overview?.overview
+  return (
+    <div className="flex flex-col gap-5 pb-8 pt-2">
+      <div>
+        <div className="ios-group-title">当前数据量</div>
+        <div className="grid grid-cols-3 gap-2">
+          <Stat label="资源数" value={ov?.resources ?? 0} />
+          <Stat label="链接数" value={ov?.links ?? 0} />
+          <Stat label="来源数" value={ov?.sources ?? 0} />
+          <Stat label="来源记录" value={ov?.resource_sources ?? 0} />
+          <Stat label="导出任务" value={ov?.import_jobs ?? 0} />
+          <Stat label="活动日志" value={ov?.activity_logs ?? 0} />
+        </div>
+      </div>
+      <div>
+        <div className="ios-group-title">资源数据库</div>
+        <div className="ios-group">
+          <div className="px-4 py-3 text-[13px] leading-relaxed text-[var(--mute)]">
+            资源库固定使用 SHTDB 内置 PostgreSQL（shtdb），不支持切换外部数据库。
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ExportSection() {
+  const { toast } = useOverlay()
+  const [exportRuns, setExportRuns] = useState<ExportRun[]>([])
+  const [exporting, setExporting] = useState<'full' | 'recent30d' | null>(null)
+  const [publishingId, setPublishingId] = useState<number | null>(null)
+  const [publishAfterExport, setPublishAfterExport] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(async () => {
+    try {
+      const out = await listExportRuns()
+      setExportRuns(out.runs)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '读取导出记录失败', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }, [toast])
+
   useEffect(() => {
-    if (!importJob?.active) return
-    const timer = window.setInterval(() => {
-      void fetchBackupImportStatus()
-        .then((st) => {
-          setImportJob(st.import_job)
-          if (!st.import_job.active) void load()
-        })
-        .catch(() => undefined)
-    }, 2000)
-    return () => window.clearInterval(timer)
-  }, [importJob?.active, load])
-
-  async function saveBackup(): Promise<void> {
-    if (savingBackup) return
-    setSavingBackup(true)
-    try {
-      const out = await saveBackupConfig({ enabled: backupEnabled, hour, minute })
-      setBackup(out)
-      toast('备份配置已保存', 'success')
-    } catch (e) {
-      toast(e instanceof Error ? e.message : '保存失败', 'error')
-    } finally {
-      setSavingBackup(false)
-    }
-  }
-
-  async function runBackup(): Promise<void> {
-    setBusy('backup')
-    setConfirm(null)
-    try {
-      const out = await runBackupNow()
-      await load()
-      toast(out.ok ? `备份成功 · ${formatBytes(out.bytes)}` : out.error || '备份失败', out.ok ? 'success' : 'error')
-    } catch (e) {
-      toast(e instanceof Error ? e.message : '备份失败', 'error')
-      await load()
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function startImport(): Promise<void> {
-    if (!importFile) {
-      toast('请先选择备份文件', 'warn')
-      return
-    }
-    setConfirm(null)
-    setBusy('import')
-    setUploadPct(1)
-    setImportJob({
-      active: true,
-      phase: 'upload',
-      percent: 1,
-      message: '正在上传备份…',
-      filename: importFile.name,
-    })
-    try {
-      const out = await importBackupFile(importFile, { onProgress: setUploadPct })
-      if (out.import_job) setImportJob(out.import_job)
-      toast(out.message || '导入已开始', 'success')
-      await load()
-    } catch (e) {
-      setImportJob(null)
-      toast(e instanceof Error ? e.message : '导入失败', 'error')
-    } finally {
-      setBusy(null)
-      setImportFile(null)
-      if (fileRef.current) fileRef.current.value = ''
-    }
-  }
-
-  async function resetCrawl(e: FormEvent): Promise<void> {
-    e.preventDefault()
-    if (confirmCrawl !== '清空爬取') return
-    setBusy('reset-crawl')
-    try {
-      const out = await resetCrawlData(confirmCrawl)
-      setConfirmCrawl('')
-      toast(out.message || '已清空爬取记录', 'success')
-      await load()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '清空失败', 'error')
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  async function resetResources(e: FormEvent): Promise<void> {
-    e.preventDefault()
-    if (confirmResources !== '清空资源') return
-    setBusy('reset-resources')
-    try {
-      const out = await resetResourceData(confirmResources)
-      setConfirmResources('')
-      toast(out.message || '已清空资源库', 'success')
-      await load()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : '清空失败', 'error')
-    } finally {
-      setBusy(null)
-    }
-  }
+    // 读取导出记录属于 effect 的正当用途
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load()
+  }, [load])
 
   async function doExport(mode: 'full' | 'recent30d'): Promise<void> {
     if (exporting) return
     setExporting(mode)
     try {
-      const out = await runExport({
-        scope: 'sehuatang',
-        mode,
-        publish: publishAfterExport,
-      })
+      const out = await runExport({ scope: 'sehuatang', mode, publish: publishAfterExport })
       toast(out.message, 'success')
       await load()
     } catch (e) {
@@ -227,26 +144,12 @@ export function DataSection() {
     }
   }
 
-  if (loading && !overview) {
+  if (loading) {
     return <div className="py-10 text-center text-[13px] text-[var(--mute)]">加载中…</div>
   }
 
-  const ov = overview?.overview
-
   return (
     <div className="flex flex-col gap-5 pb-8 pt-2">
-      <div>
-        <div className="ios-group-title">当前数据量</div>
-        <div className="grid grid-cols-3 gap-2">
-          <Stat label="资源数" value={ov?.resources ?? 0} />
-          <Stat label="链接数" value={ov?.links ?? 0} />
-          <Stat label="来源数" value={ov?.sources ?? 0} />
-          <Stat label="来源记录" value={ov?.resource_sources ?? 0} />
-          <Stat label="导出任务" value={ov?.import_jobs ?? 0} />
-          <Stat label="活动日志" value={ov?.activity_logs ?? 0} />
-        </div>
-      </div>
-
       <div>
         <div className="ios-group-title">资源包导出</div>
         <div className="ios-group">
@@ -324,7 +227,79 @@ export function DataSection() {
           ) : null}
         </div>
       </div>
+    </div>
+  )
+}
 
+export function BackupSection() {
+  const { toast } = useOverlay()
+  const [backup, setBackup] = useState<BackupStatus | null>(null)
+  const [backupEnabled, setBackupEnabled] = useState(false)
+  const [hour, setHour] = useState(3)
+  const [minute, setMinute] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [savingBackup, setSavingBackup] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const bk = await fetchBackupStatus()
+      setBackup(bk)
+      setBackupEnabled(bk.enabled)
+      setHour(bk.hour ?? 3)
+      setMinute(bk.minute ?? 0)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '读取备份状态失败', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    // 读取备份状态属于 effect 的正当用途
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load()
+  }, [load])
+
+  async function saveBackup(): Promise<void> {
+    if (savingBackup) return
+    setSavingBackup(true)
+    try {
+      const out = await saveBackupConfig({ enabled: backupEnabled, hour, minute })
+      setBackup(out)
+      toast('备份配置已保存', 'success')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '保存失败', 'error')
+    } finally {
+      setSavingBackup(false)
+    }
+  }
+
+  async function runBackup(): Promise<void> {
+    setBusy('backup')
+    setConfirm(false)
+    try {
+      const out = await runBackupNow()
+      await load()
+      toast(
+        out.ok ? `备份成功 · ${formatBytes(out.bytes)}` : out.error || '备份失败',
+        out.ok ? 'success' : 'error',
+      )
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '备份失败', 'error')
+      await load()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (loading) {
+    return <div className="py-10 text-center text-[13px] text-[var(--mute)]">加载中…</div>
+  }
+
+  return (
+    <div className="flex flex-col gap-5 pb-8 pt-2">
       <div>
         <div className="ios-group-title">资源库备份</div>
         <div className="ios-group">
@@ -373,7 +348,7 @@ export function DataSection() {
             <button
               type="button"
               disabled={!!busy || backup?.busy}
-              onClick={() => setConfirm('backup')}
+              onClick={() => setConfirm(true)}
               className="h-10 flex-1 rounded-[10px] bg-[var(--brand)] text-[14px] font-medium text-white disabled:opacity-50"
             >
               {busy === 'backup' ? '备份中…' : '立即备份'}
@@ -385,8 +360,139 @@ export function DataSection() {
             </div>
           ) : null}
         </div>
+        <p className="px-1 pt-2 text-[11px] leading-relaxed text-[var(--mute)]">
+          备份格式为 JSON + gzip，包含资源、链接与来源记录，不依赖 pg_dump。
+        </p>
       </div>
 
+      <AppCenterModal
+        open={confirm}
+        title="立即备份资源库"
+        onClose={() => setConfirm(false)}
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirm(false)}
+              className="h-11 flex-1 rounded-[10px] bg-[var(--ios-fill)] text-[16px] font-medium text-[var(--ink)]"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={() => void runBackup()}
+              className="h-11 flex-1 rounded-[10px] bg-[var(--brand)] text-[16px] font-semibold text-white"
+            >
+              确认
+            </button>
+          </div>
+        }
+      >
+        <p className="text-[14px] leading-relaxed text-[var(--mute)]">
+          将覆盖磁盘上的同一份资源备份文件。确定继续？
+        </p>
+      </AppCenterModal>
+    </div>
+  )
+}
+
+export function DataResetSection() {
+  const { toast } = useOverlay()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [importJob, setImportJob] = useState<BackupImportJob | null>(null)
+  const [uploadPct, setUploadPct] = useState(0)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [importFile, setImportFile] = useState<File | null>(null)
+  const [confirm, setConfirm] = useState<'import' | null>(null)
+  const [confirmCrawl, setConfirmCrawl] = useState('')
+  const [confirmResources, setConfirmResources] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      const bk = await fetchBackupStatus()
+      if (bk.import_job) setImportJob(bk.import_job)
+    } catch {
+      // 忽略初始状态读取失败
+    }
+  }, [])
+
+  useEffect(() => {
+    // 读取导入任务初始状态属于 effect 的正当用途
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    if (!importJob?.active) return
+    const timer = window.setInterval(() => {
+      void fetchBackupImportStatus()
+        .then((st) => setImportJob(st.import_job))
+        .catch(() => undefined)
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [importJob?.active])
+
+  async function startImport(): Promise<void> {
+    if (!importFile) {
+      toast('请先选择备份文件', 'warn')
+      return
+    }
+    setConfirm(null)
+    setBusy('import')
+    setUploadPct(1)
+    setImportJob({
+      active: true,
+      phase: 'upload',
+      percent: 1,
+      message: '正在上传备份…',
+      filename: importFile.name,
+    })
+    try {
+      const out = await importBackupFile(importFile, { onProgress: setUploadPct })
+      if (out.import_job) setImportJob(out.import_job)
+      toast(out.message || '导入已开始', 'success')
+    } catch (e) {
+      setImportJob(null)
+      toast(e instanceof Error ? e.message : '导入失败', 'error')
+    } finally {
+      setBusy(null)
+      setImportFile(null)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function resetCrawl(e: FormEvent): Promise<void> {
+    e.preventDefault()
+    if (confirmCrawl !== '清空爬取') return
+    setBusy('reset-crawl')
+    try {
+      const out = await resetCrawlData(confirmCrawl)
+      setConfirmCrawl('')
+      toast(out.message || '已清空爬取记录', 'success')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '清空失败', 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function resetResources(e: FormEvent): Promise<void> {
+    e.preventDefault()
+    if (confirmResources !== '清空资源') return
+    setBusy('reset-resources')
+    try {
+      const out = await resetResourceData(confirmResources)
+      setConfirmResources('')
+      toast(out.message || '已清空资源库', 'success')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '清空失败', 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5 pb-8 pt-2">
       <div>
         <div className="ios-group-title">导入备份</div>
         <div className="ios-group">
@@ -467,7 +573,7 @@ export function DataSection() {
           >
             <p className="text-[14px] font-medium text-[var(--ink)]">清空资源库</p>
             <p className="text-[12px] leading-relaxed text-[var(--mute)]">
-              只清已入库资源、关联与标签，爬取队列和进度保留。
+              只清已入库资源、链接与来源记录，账号与设置保留。
             </p>
             <div className="flex gap-2">
               <input
@@ -490,7 +596,7 @@ export function DataSection() {
 
       <AppCenterModal
         open={confirm !== null}
-        title={confirm === 'backup' ? '立即备份资源库' : '导入备份'}
+        title="导入备份"
         onClose={() => setConfirm(null)}
         footer={
           <div className="flex gap-2">
@@ -503,7 +609,7 @@ export function DataSection() {
             </button>
             <button
               type="button"
-              onClick={() => void (confirm === 'backup' ? runBackup() : startImport())}
+              onClick={() => void startImport()}
               className="h-11 flex-1 rounded-[10px] bg-[var(--brand)] text-[16px] font-semibold text-white"
             >
               确认
@@ -512,9 +618,7 @@ export function DataSection() {
         }
       >
         <p className="text-[14px] leading-relaxed text-[var(--mute)]">
-          {confirm === 'backup'
-            ? '将覆盖磁盘上的同一份资源备份文件。确定继续？'
-            : '将用备份文件替换当前资源库内容，确定继续？'}
+          将用备份文件替换当前资源库内容，确定继续？
         </p>
       </AppCenterModal>
     </div>

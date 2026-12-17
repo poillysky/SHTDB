@@ -46,7 +46,7 @@ function Field({
   )
 }
 
-export function GeneralSettingsSection() {
+export function NetworkSettingsSection() {
   const { toast } = useOverlay()
   const [proxy, setProxy] = useState('')
   const [searchFront, setSearchFront] = useState('http://localhost:3010')
@@ -140,6 +140,20 @@ export function GeneralSettingsSection() {
         Cookie。请求延迟与冷却在论坛配置中调整。
       </p>
 
+      <button
+        type="submit"
+        disabled={loading || saving}
+        className="h-12 rounded-[12px] bg-[var(--brand)] text-[16px] font-semibold text-white disabled:opacity-50"
+      >
+        {saving ? '保存中…' : '保存通用配置'}
+      </button>
+    </form>
+  )
+}
+
+export function ResourceFormatSection() {
+  return (
+    <div className="flex flex-col gap-4 pb-8 pt-2">
       <div>
         <div className="ios-group-title">统一入库资源格式</div>
         <div className="ios-group">
@@ -169,14 +183,6 @@ export function GeneralSettingsSection() {
           站点级统一格式，不按论坛单独配置。
         </p>
       </div>
-
-      <button
-        type="submit"
-        disabled={loading || saving}
-        className="h-12 rounded-[12px] bg-[var(--brand)] text-[16px] font-semibold text-white disabled:opacity-50"
-      >
-        {saving ? '保存中…' : '保存通用配置'}
-      </button>
-    </form>
+    </div>
   )
 }

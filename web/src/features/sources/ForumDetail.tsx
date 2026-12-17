@@ -425,6 +425,24 @@ export function ForumDetail({
                 min={1}
               />
               <NumberField
+                label={`扫新帖页数（当前板块 ${config.active_board_fid || '—'}）`}
+                hint="覆盖全局值；0 表示使用全局"
+                value={
+                  config.active_board_fid
+                    ? (config.board_manual_head_pages?.[String(config.active_board_fid)] ?? 0)
+                    : 0
+                }
+                onChange={(v) => {
+                  const fid = String(config.active_board_fid || '').trim()
+                  if (!fid) return
+                  const map = { ...(config.board_manual_head_pages || {}) }
+                  if (v > 0) map[fid] = v
+                  else delete map[fid]
+                  patch({ board_manual_head_pages: map })
+                }}
+                min={0}
+              />
+              <NumberField
                 label="扫新帖早停页数"
                 hint="连续这么多页都是旧帖就提前结束，默认 2"
                 value={config.web_crawler_list_known_stop_pages ?? 2}

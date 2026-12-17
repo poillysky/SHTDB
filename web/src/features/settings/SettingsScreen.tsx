@@ -2,13 +2,17 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
+  Archive,
+  BarChart3,
   Check,
   ChevronRight,
-  Database,
+  FileText,
+  Globe,
   Info,
   Moon,
+  Package,
   Palette,
-  SlidersHorizontal,
+  RotateCcw,
   Sun,
   Users,
 } from 'lucide-react'
@@ -21,8 +25,13 @@ import { usePageHistory, useTabLocation, useTabUrlSync } from '@/shell/nav/useTa
 import { cn } from '@/lib/utils'
 import { AccountSection, AccountSecuritySection } from './AccountSection'
 import { AccountsManagementSection } from './AccountsSection'
-import { DataSection } from './DataSection'
-import { GeneralSettingsSection } from './GeneralSettingsSection'
+import {
+  BackupSection,
+  DataOverviewSection,
+  DataResetSection,
+  ExportSection,
+} from './DataSection'
+import { NetworkSettingsSection, ResourceFormatSection } from './GeneralSettingsSection'
 
 const SETTINGS_TAB: TabRoute = '/settings'
 const SETTINGS_ROOT_HREF = makeHref(SETTINGS_TAB)
@@ -32,8 +41,12 @@ type SectionId =
   | 'account-security'
   | 'accounts'
   | 'appearance'
-  | 'general'
-  | 'data'
+  | 'network'
+  | 'resource-format'
+  | 'data-overview'
+  | 'export'
+  | 'backup'
+  | 'data-reset'
   | 'about'
 
 type Stack = { kind: 'hub' } | { kind: 'section'; id: SectionId }
@@ -41,8 +54,12 @@ type Stack = { kind: 'hub' } | { kind: 'section'; id: SectionId }
 const SECTIONS: Array<{ id: SectionId; label: string; icon: typeof Info }> = [
   { id: 'account', label: '账号', icon: Users },
   { id: 'appearance', label: '外观', icon: Palette },
-  { id: 'general', label: '通用配置', icon: SlidersHorizontal },
-  { id: 'data', label: '数据与备份', icon: Database },
+  { id: 'network', label: '网络与代理', icon: Globe },
+  { id: 'resource-format', label: '资源格式', icon: FileText },
+  { id: 'data-overview', label: '数据概览', icon: BarChart3 },
+  { id: 'export', label: '资源包导出', icon: Package },
+  { id: 'backup', label: '资源库备份', icon: Archive },
+  { id: 'data-reset', label: '导入与清空', icon: RotateCcw },
   { id: 'about', label: '关于', icon: Info },
 ]
 
@@ -51,8 +68,12 @@ const SECTION_LABELS: Record<SectionId, string> = {
   'account-security': '修改用户名 / 密码',
   accounts: '账号管理',
   appearance: '外观',
-  general: '通用配置',
-  data: '数据与备份',
+  network: '网络与代理',
+  'resource-format': '资源格式',
+  'data-overview': '数据概览',
+  export: '资源包导出',
+  backup: '资源库备份',
+  'data-reset': '导入与清空',
   about: '关于',
 }
 
@@ -87,8 +108,12 @@ export function SettingsScreen() {
         {stack.id === 'account-security' && <AccountSecuritySection />}
         {stack.id === 'accounts' && <AccountsManagementSection />}
         {stack.id === 'appearance' && <AppearanceSection />}
-        {stack.id === 'general' && <GeneralSettingsSection />}
-        {stack.id === 'data' && <DataSection />}
+        {stack.id === 'network' && <NetworkSettingsSection />}
+        {stack.id === 'resource-format' && <ResourceFormatSection />}
+        {stack.id === 'data-overview' && <DataOverviewSection />}
+        {stack.id === 'export' && <ExportSection />}
+        {stack.id === 'backup' && <BackupSection />}
+        {stack.id === 'data-reset' && <DataResetSection />}
         {stack.id === 'about' && <AboutSection />}
       </AppPush>
     )
