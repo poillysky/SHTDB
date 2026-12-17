@@ -12,7 +12,7 @@ export function fetchSiteSettings() {
   return request<SiteSettings>('GET', '/api/settings')
 }
 
-export function saveSiteSettings(body: Pick<SiteSettings, 'web_crawler_proxy' | 'search_frontend_url' | 'flaresolverr_url'>) {
+export function saveSiteSettings(body: Pick<SiteSettings, 'web_crawler_proxy' | 'flaresolverr_url'>) {
   return request<SiteSettings & { message: string }>('PUT', '/api/settings', body)
 }
 

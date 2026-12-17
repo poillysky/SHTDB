@@ -49,7 +49,6 @@ function Field({
 export function NetworkSettingsSection() {
   const { toast } = useOverlay()
   const [proxy, setProxy] = useState('')
-  const [searchFront, setSearchFront] = useState('http://localhost:3010')
   const [flareUrl, setFlareUrl] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -59,7 +58,6 @@ export function NetworkSettingsSection() {
     try {
       const s = await fetchSiteSettings()
       setProxy(s.web_crawler_proxy || '')
-      setSearchFront(s.search_frontend_url || 'http://localhost:3010')
       setFlareUrl(s.flaresolverr_url || '')
     } catch (e) {
       toast(e instanceof Error ? e.message : '读取配置失败', 'error')
@@ -81,13 +79,11 @@ export function NetworkSettingsSection() {
     try {
       const saved = await saveSiteSettings({
         web_crawler_proxy: proxy.trim(),
-        search_frontend_url: searchFront.trim() || 'http://localhost:3010',
         flaresolverr_url: flareUrl.trim(),
       })
       setProxy(saved.web_crawler_proxy || '')
-      setSearchFront(saved.search_frontend_url || 'http://localhost:3010')
       setFlareUrl(saved.flaresolverr_url || '')
-      toast('通用配置已保存', 'success')
+      toast('网络配置已保存', 'success')
     } catch (err) {
       toast(err instanceof Error ? err.message : '保存失败', 'error')
     } finally {
@@ -101,14 +97,6 @@ export function NetworkSettingsSection() {
         <div className="ios-group-title">运行参数</div>
         <div className="ios-group">
           <div>
-            <Field
-              label="搜索前端地址"
-              value={searchFront}
-              onChange={setSearchFront}
-              disabled={loading}
-            />
-          </div>
-          <div className="shadow-[inset_0_0.5px_0_0_var(--hairline)]">
             <Field
               label="HTTP 代理"
               value={proxy}
