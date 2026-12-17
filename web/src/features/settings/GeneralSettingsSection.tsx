@@ -51,7 +51,6 @@ export function NetworkSettingsSection() {
   const [proxy, setProxy] = useState('')
   const [searchFront, setSearchFront] = useState('http://localhost:3010')
   const [flareUrl, setFlareUrl] = useState('')
-  const [intervalLabel, setIntervalLabel] = useState('连续无间隔')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
@@ -62,7 +61,6 @@ export function NetworkSettingsSection() {
       setProxy(s.web_crawler_proxy || '')
       setSearchFront(s.search_frontend_url || 'http://localhost:3010')
       setFlareUrl(s.flaresolverr_url || '')
-      setIntervalLabel(s.crawl_interval_label || '连续无间隔')
     } catch (e) {
       toast(e instanceof Error ? e.message : '读取配置失败', 'error')
     } finally {
@@ -102,11 +100,7 @@ export function NetworkSettingsSection() {
       <div>
         <div className="ios-group-title">运行参数</div>
         <div className="ios-group">
-          <div className="flex items-center gap-3 px-4 py-3">
-            <span className="min-w-0 flex-1 text-[14px] text-[var(--ink)]">爬取间隔</span>
-            <span className="text-[13px] text-[var(--mute)]">{intervalLabel}</span>
-          </div>
-          <div className="shadow-[inset_0_0.5px_0_0_var(--hairline)]">
+          <div>
             <Field
               label="搜索前端地址"
               value={searchFront}
