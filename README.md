@@ -2,6 +2,52 @@
 
 SHTDB 是面向资源库的采集、整理与资源包发布系统：把多来源资源清洗、去重后写入本地 PostgreSQL，再导出为与 avdb 兼容的加密 zip 资源包，通过 GitHub Releases 发布给其他项目使用。
 
+## 目录结构
+
+```
+backend/                 Rust 后端（axum + sqlx）
+  migrations/            数据库迁移（用户/会话、资源表与导出视图）
+  src/auth/              认证、用户与角色管理
+  src/export.rs          avdb 兼容资源包导出（CSV + sidecar + 加密 zip）
+web/                     Next.js PWA 前端
+  src/features/          资源库 / 采集来源 / 日志 / 系统设置
+  src/shell/             底部 Tab 壳层与路由
+  src/lib/api/           分域 API 客户端与契约类型
+public/                  仓库展示资源
+docker-compose.yml       部署示例
+all-docker-compose.yml   单机部署示例
+.github/workflows/       发布与同步工作流
+```
+
+## 本地开发
+
+### 后端
+
+```bash
+cd backend
+cp .env.example .env      # 按需修改 DATABASE_URL / BIND_ADDR / EXPORT_DIR
+cargo run
+```
+
+默认监听 `0.0.0.0:18081`，启动时自动执行 `backend/migrations/` 下的迁移。
+
+主要接口：
+
+- 认证：`/api/auth/status`、`/api/auth/setup`、`/api/auth/login`、`/api/auth/logout`、`/api/auth/credentials`
+- 用户管理：`/api/auth/users`
+- 资源包导出：`POST /api/export/run`、`GET /api/export/runs`
+- 其余业务接口当前为占位实现
+
+### 前端
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+默认端口 `5174`，`/api` 通过 Next.js 代理到 `http://127.0.0.1:18081`。
+
 ## 资源包
 
 发布到本仓库 GitHub Releases 的资产命名与 avdb 保持一致：
@@ -19,12 +65,6 @@ SHTDB 是面向资源库的采集、整理与资源包发布系统：把多来�
             ├─ shtdb-extras.jsonl      # 扩展字段：解压密码、描述、多链接明细等
             └─ shtdb-manifest.json     # 包元信息
 ```
-
-## 目录
-
-- `public/`：仓库展示资源
-- `docker-compose.yml` / `all-docker-compose.yml`：部署示例
-- `.github/workflows/`：发布与同步工作流（后续接入）
 
 ## 部署示例
 

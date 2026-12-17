@@ -1,0 +1,74 @@
+/* 页面级排版原语：主 Tab 页头标题 / 统一分段控件。
+ * 字阶与间距一律取 01-base.css 的设计令牌，不在页面里写魔法数。
+ */
+
+.app-page-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-2);
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: calc(var(--nav-safe-top) + 8px) var(--page-pad-x) var(--space-2);
+}
+
+.app-page-head__side {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.app-page-head__side--right {
+  justify-content: flex-end;
+}
+
+.app-page-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-headline);
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* 分段切换：统一导轨 + 浮起滑块，替换各页内联 Tailwind 拼装 */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--ios-fill);
+}
+
+.seg__item {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--mute);
+  font-family: inherit;
+  font-size: var(--text-sub);
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  transition:
+    color 0.18s var(--ease-ios, ease),
+    background-color 0.18s var(--ease-ios, ease),
+    box-shadow 0.18s var(--ease-ios, ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.seg__item--active {
+  color: var(--brand);
+  background: var(--ios-cell);
+  box-shadow: 0 1px 3px rgba(var(--shadow-color), 0.12);
+  font-weight: 600;
+}
+
+

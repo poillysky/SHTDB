@@ -1,0 +1,128 @@
+.app-push {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--app-bg-solid, #f2f2f7);
+  background-image: var(--app-bg);
+  color: var(--ink);
+  animation: app-push-in 0.32s var(--ease-ios) both;
+  box-shadow: -8px 0 24px rgba(var(--shadow-color), 0.06);
+}
+
+.app-push.app-push--back {
+  animation: app-push-back-in 0.26s var(--ease-ios) both;
+  box-shadow: none;
+}
+
+@keyframes app-push-back-in {
+  from {
+    opacity: 0.4;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.app-push.app-push--settled {
+  animation: none;
+  transform: none;
+}
+
+@keyframes app-push-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-push, .app-push.app-push--back {
+    animation: none;
+    box-shadow: none;
+  }
+}
+
+.app-push__bar {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: calc(2px + var(--nav-safe-top)) 2px 3px;
+}
+
+.app-push__back {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--login-blue);
+  font-size: 16px;
+  font-weight: 400;
+  font-family: inherit;
+}
+
+.app-push__back:active {
+  background: rgba(0, 122, 255, 0.08);
+}
+
+.app-push__title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 0;
+  display: block;
+  margin: 0;
+  max-width: min(52%, 220px);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  line-height: 20px;
+  color: var(--ink);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app-push__right {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 40px;
+  min-height: 38px;
+  margin-left: auto;
+}
+
+.app-push__spacer {
+  width: 52px;
+  min-height: 38px;
+}
+
+.app-push__body {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px var(--page-pad-x) 18px;
+  background: transparent;
+}

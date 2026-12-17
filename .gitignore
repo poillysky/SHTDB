@@ -1,1 +1,17 @@
 .DS_Store
+
+# 本地参考项目 / 日志 / 工具配置（不提交）
+refs/
+logs/
+.trae/
+
+# Rust
+backend/target/
+backend/data/
+backend/.env
+
+# Next.js
+web/node_modules/
+web/.next/
+web/out/
+web/tsconfig.tsbuildinfo
